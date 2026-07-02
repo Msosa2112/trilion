@@ -807,8 +807,8 @@
 
 <script>
     // Supabase Configuration
-    const SUPABASE_URL = "https://qbkfwgrjovknyarkobyx.supabase.co";
-    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFia2Z3Z3Jqb3ZrbnlhcmtvYnl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI0MTk4MzcsImV4cCI6MjA5Nzk5NTgzN30.vQ_ImIPfmtkwsbuThksGVXKdxMVIyzfQDlw-8AN9RIY";
+    const SUPABASE_URL = "https://csubtroodfbcocnkvsrt.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNzdWJ0cm9vZGZiY29jbmt2c3J0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI5NjE1NjUsImV4cCI6MjA5ODUzNzU2NX0.pa1IdmT6PfzjVQXlQJqKhcEeg_GK-9hr_xcuVuh7swI";
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     // --- Internationalization (i18n) Engine ---
@@ -2326,7 +2326,13 @@
             }
         }
 
-        scheduleData = localSched ? JSON.parse(localSched) : defaultScheduleData;
+        try {
+            scheduleData = localSched ? JSON.parse(localSched) : defaultScheduleData;
+        } catch (e) {
+            console.error("Error parsing localSched, resetting to default:", e);
+            scheduleData = defaultScheduleData;
+            localStorage.setItem("scheduleData", JSON.stringify(scheduleData));
+        }
         
         // Parse coachData safely, ensuring all sports profiles exist
         if (!localCoach) {
@@ -2337,8 +2343,8 @@
                 coachData = JSON.parse(localCoach);
                 let modified = false;
                 
-                // Force update coach photo to ensure the new e.png image is loaded
-                if (!coachData.photo || !coachData.photo.includes("e.png")) {
+                // Only assign default photo if none exists
+                if (!coachData.photo) {
                     coachData.photo = defaultCoachData.photo;
                     coachData.photoMobile = defaultCoachData.photo;
                     modified = true;
@@ -2365,13 +2371,35 @@
                 localStorage.setItem("coachData", JSON.stringify(coachData));
             }
         }
-        clientsList = localClients ? JSON.parse(localClients) : defaultClientsList;
-        galleryData = localGallery ? JSON.parse(localGallery) : defaultGalleryData;
 
-        const localStripe = localStorage.getItem("stripeConfig");
-        stripeConfig = localStripe ? JSON.parse(localStripe) : {
-            publishableKey: "pk_live_51TmcTnQ6n2mgIT1gh7q652fv6M7mo1uojUL223EB2jAIsx5qJMgXpCUL3FWj1l03rKM2KGiio6OB9IyX6T2aTMWw00DEFkxLba"
-        };
+        try {
+            clientsList = localClients ? JSON.parse(localClients) : defaultClientsList;
+        } catch (e) {
+            console.error("Error parsing localClients, resetting to default:", e);
+            clientsList = defaultClientsList;
+            localStorage.setItem("clientsList", JSON.stringify(clientsList));
+        }
+
+        try {
+            galleryData = localGallery ? JSON.parse(localGallery) : defaultGalleryData;
+        } catch (e) {
+            console.error("Error parsing localGallery, resetting to default:", e);
+            galleryData = defaultGalleryData;
+            localStorage.setItem("galleryData", JSON.stringify(galleryData));
+        }
+
+        try {
+            const localStripe = localStorage.getItem("stripeConfig");
+            stripeConfig = localStripe ? JSON.parse(localStripe) : {
+                publishableKey: "pk_live_51TmcTnQ6n2mgIT1gh7q652fv6M7mo1uojUL223EB2jAIsx5qJMgXpCUL3FWj1l03rKM2KGiio6OB9IyX6T2aTMWw00DEFkxLba"
+            };
+        } catch (e) {
+            console.error("Error parsing localStripe, resetting to default:", e);
+            stripeConfig = {
+                publishableKey: "pk_live_51TmcTnQ6n2mgIT1gh7q652fv6M7mo1uojUL223EB2jAIsx5qJMgXpCUL3FWj1l03rKM2KGiio6OB9IyX6T2aTMWw00DEFkxLba"
+            };
+            localStorage.setItem("stripeConfig", JSON.stringify(stripeConfig));
+        }
     }
 
     // Dynamic rendering of plans
@@ -2380,6 +2408,15 @@
         const data = phaseData[activePhase];
         if (!grid) return;
         grid.innerHTML = "";
+
+        if (!data || !data.plans || data.plans.length === 0) {
+            grid.innerHTML = `
+                <div class="col-span-full text-center py-12 text-tertiary font-body-md w-full">
+                    ${currentLang === 'en' ? 'No active training plans available for this phase.' : 'No hay planes de entrenamiento activos disponibles para esta fase.'}
+                </div>
+            `;
+            return;
+        }
 
         data.plans.forEach((plan, index) => {
             const card = document.createElement("div");
@@ -2994,6 +3031,10 @@
             modal.classList.add("hidden");
             const mainLanding = document.getElementById("mainLandingPage");
             if (mainLanding) mainLanding.classList.remove("hidden");
+            
+            // Re-render UI to display any saved changes instantly
+            syncPhaseUI(activePhase);
+            translatePage();
         }, 300);
     }
 
@@ -3061,14 +3102,14 @@
     function updateAdminScheduleBrick(period, day, val) { scheduleData[period][day].isBrick = val; }
     
     function updateAdminScheduleTitle(period, day, val) { 
-        if (typeof scheduleData[period][day].title !== 'object') {
+        if (!scheduleData[period][day].title || typeof scheduleData[period][day].title !== 'object') {
             scheduleData[period][day].title = { en: scheduleData[period][day].title, es: scheduleData[period][day].title };
         }
         scheduleData[period][day].title[currentLang] = val;
     }
     
     function updateAdminScheduleLocation(period, day, val) { 
-        if (typeof scheduleData[period][day].location !== 'object') {
+        if (!scheduleData[period][day].location || typeof scheduleData[period][day].location !== 'object') {
             scheduleData[period][day].location = { en: scheduleData[period][day].location, es: scheduleData[period][day].location };
         }
         scheduleData[period][day].location[currentLang] = val;
@@ -3077,42 +3118,75 @@
     // Plans bindings inside the admin workspace
     function saveCurrentPlansToState() {
         if (activePlansRenderedPhase && phaseData[activePlansRenderedPhase]) {
-            phaseData[activePlansRenderedPhase].plans.forEach((plan, index) => {
-                const levelInput = document.getElementById(`planTitle-${activePlansRenderedPhase}-${index}`);
-                const badgeInput = document.getElementById(`planBadge-${activePlansRenderedPhase}-${index}`);
-                const priceInput = document.getElementById(`planPrice-${activePlansRenderedPhase}-${index}`);
-                const durationInput = document.getElementById(`planDuration-${activePlansRenderedPhase}-${index}`);
-                const volumeInput = document.getElementById(`planVolume-${activePlansRenderedPhase}-${index}`);
-                const focusInput = document.getElementById(`planFocus-${activePlansRenderedPhase}-${index}`);
-                const stripeLinkInput = document.getElementById(`planStripeLink-${activePlansRenderedPhase}-${index}`);
+            const phase = activePlansRenderedPhase;
+            
+            // Save phase/discipline details
+            const phaseTitleInput = document.getElementById(`phaseTitle-${phase}`);
+            const phaseSubtitleInput = document.getElementById(`phaseSubtitle-${phase}`);
+            const phaseDescInput = document.getElementById(`phaseDesc-${phase}`);
+            const phasePlansTitleInput = document.getElementById(`phasePlansTitle-${phase}`);
+            const phaseBadgeInput = document.getElementById(`phaseBadge-${phase}`);
 
-                if (levelInput) {
-                    if (typeof plan.level !== 'object') plan.level = { en: plan.level, es: plan.level };
-                    plan.level[currentLang] = levelInput.value;
-                }
-                if (badgeInput) {
-                    if (typeof plan.badge !== 'object') plan.badge = { en: plan.badge, es: plan.badge };
-                    plan.badge[currentLang] = badgeInput.value;
-                }
-                if (priceInput) {
-                    plan.price = priceInput.value;
-                }
-                if (durationInput) {
-                    if (typeof plan.duration !== 'object') plan.duration = { en: plan.duration, es: plan.duration };
-                    plan.duration[currentLang] = durationInput.value;
-                }
-                if (volumeInput) {
-                    if (typeof plan.volume !== 'object') plan.volume = { en: plan.volume, es: plan.volume };
-                    plan.volume[currentLang] = volumeInput.value;
-                }
-                if (focusInput) {
-                    if (typeof plan.focus !== 'object') plan.focus = { en: plan.focus, es: plan.focus };
-                    plan.focus[currentLang] = focusInput.value;
-                }
-                if (stripeLinkInput) {
-                    plan.stripeLink = stripeLinkInput.value.trim();
-                }
-            });
+            if (phaseTitleInput) {
+                if (!phaseData[phase].title || typeof phaseData[phase].title !== 'object') phaseData[phase].title = { en: phaseData[phase].title, es: phaseData[phase].title };
+                phaseData[phase].title[currentLang] = phaseTitleInput.value;
+            }
+            if (phaseSubtitleInput) {
+                if (!phaseData[phase].subtitle || typeof phaseData[phase].subtitle !== 'object') phaseData[phase].subtitle = { en: phaseData[phase].subtitle, es: phaseData[phase].subtitle };
+                phaseData[phase].subtitle[currentLang] = phaseSubtitleInput.value;
+            }
+            if (phaseDescInput) {
+                if (!phaseData[phase].desc || typeof phaseData[phase].desc !== 'object') phaseData[phase].desc = { en: phaseData[phase].desc, es: phaseData[phase].desc };
+                phaseData[phase].desc[currentLang] = phaseDescInput.value;
+            }
+            if (phasePlansTitleInput) {
+                if (!phaseData[phase].plansTitle || typeof phaseData[phase].plansTitle !== 'object') phaseData[phase].plansTitle = { en: phaseData[phase].plansTitle, es: phaseData[phase].plansTitle };
+                phaseData[phase].plansTitle[currentLang] = phasePlansTitleInput.value;
+            }
+            if (phaseBadgeInput) {
+                if (!phaseData[phase].badge || typeof phaseData[phase].badge !== 'object') phaseData[phase].badge = { en: phaseData[phase].badge, es: phaseData[phase].badge };
+                phaseData[phase].badge[currentLang] = phaseBadgeInput.value;
+            }
+
+            // Save individual plans
+            if (phaseData[phase].plans) {
+                phaseData[phase].plans.forEach((plan, index) => {
+                    const levelInput = document.getElementById(`planTitle-${phase}-${index}`);
+                    const badgeInput = document.getElementById(`planBadge-${phase}-${index}`);
+                    const priceInput = document.getElementById(`planPrice-${phase}-${index}`);
+                    const durationInput = document.getElementById(`planDuration-${phase}-${index}`);
+                    const volumeInput = document.getElementById(`planVolume-${phase}-${index}`);
+                    const focusInput = document.getElementById(`planFocus-${phase}-${index}`);
+                    const stripeLinkInput = document.getElementById(`planStripeLink-${phase}-${index}`);
+
+                    if (levelInput) {
+                        if (!plan.level || typeof plan.level !== 'object') plan.level = { en: plan.level, es: plan.level };
+                        plan.level[currentLang] = levelInput.value;
+                    }
+                    if (badgeInput) {
+                        if (!plan.badge || typeof plan.badge !== 'object') plan.badge = { en: plan.badge, es: plan.badge };
+                        plan.badge[currentLang] = badgeInput.value;
+                    }
+                    if (priceInput) {
+                        plan.price = priceInput.value;
+                    }
+                    if (durationInput) {
+                        if (!plan.duration || typeof plan.duration !== 'object') plan.duration = { en: plan.duration, es: plan.duration };
+                        plan.duration[currentLang] = durationInput.value;
+                    }
+                    if (volumeInput) {
+                        if (!plan.volume || typeof plan.volume !== 'object') plan.volume = { en: plan.volume, es: plan.volume };
+                        plan.volume[currentLang] = volumeInput.value;
+                    }
+                    if (focusInput) {
+                        if (!plan.focus || typeof plan.focus !== 'object') plan.focus = { en: plan.focus, es: plan.focus };
+                        plan.focus[currentLang] = focusInput.value;
+                    }
+                    if (stripeLinkInput) {
+                        plan.stripeLink = stripeLinkInput.value.trim();
+                    }
+                });
+            }
         }
     }
 
@@ -3132,19 +3206,69 @@
         container.innerHTML = "";
 
         const data = phaseData[phase];
-        data.plans.forEach((plan, index) => {
+        if (!data) return;
+
+        // Render Phase Info settings section at the top
+        const phaseSettingsDiv = document.createElement("div");
+        phaseSettingsDiv.className = "flex flex-col gap-4 border border-white/10 p-5 rounded-sm bg-surface-container-low text-left mb-6";
+        phaseSettingsDiv.innerHTML = `
+            <span class="font-label-sm text-xs text-[var(--accent-color)] font-bold block mb-1 uppercase">[ CONFIGURACIÓN DE LA DISCIPLINA (${phase.toUpperCase()}) ]</span>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="font-label-sm text-[10px] text-tertiary uppercase block mb-1">Título de la Disciplina (Hero Title - HTML permitido)</label>
+                    <input class="w-full bg-surface-container border border-white/10 rounded-sm text-white px-3 py-1.5 font-body-md text-xs focus:border-[var(--accent-color)] focus:ring-0 focus:outline-none" id="phaseTitle-${phase}" type="text" value="${(getLocalizedValue(data.title) || '').replace(/"/g, '&quot;')}"/>
+                </div>
+                <div>
+                    <label class="font-label-sm text-[10px] text-tertiary uppercase block mb-1">Subtítulo de la Disciplina</label>
+                    <input class="w-full bg-surface-container border border-white/10 rounded-sm text-white px-3 py-1.5 font-body-md text-xs focus:border-[var(--accent-color)] focus:ring-0 focus:outline-none" id="phaseSubtitle-${phase}" type="text" value="${(getLocalizedValue(data.subtitle) || '').replace(/"/g, '&quot;')}"/>
+                </div>
+                <div>
+                    <label class="font-label-sm text-[10px] text-tertiary uppercase block mb-1">Título de Sección de Planes</label>
+                    <input class="w-full bg-surface-container border border-white/10 rounded-sm text-white px-3 py-1.5 font-body-md text-xs focus:border-[var(--accent-color)] focus:ring-0 focus:outline-none" id="phasePlansTitle-${phase}" type="text" value="${(getLocalizedValue(data.plansTitle) || '').replace(/"/g, '&quot;')}"/>
+                </div>
+                <div>
+                    <label class="font-label-sm text-[10px] text-tertiary uppercase block mb-1">Etiqueta (Badge)</label>
+                    <input class="w-full bg-surface-container border border-white/10 rounded-sm text-white px-3 py-1.5 font-body-md text-xs focus:border-[var(--accent-color)] focus:ring-0 focus:outline-none" id="phaseBadge-${phase}" type="text" value="${(getLocalizedValue(data.badge) || '').replace(/"/g, '&quot;')}"/>
+                </div>
+            </div>
+            <div>
+                <label class="font-label-sm text-[10px] text-tertiary uppercase block mb-1">Descripción de la Disciplina</label>
+                <textarea class="w-full bg-surface-container border border-white/10 rounded-sm text-white px-3 py-1.5 font-body-md text-xs h-16 focus:border-[var(--accent-color)] focus:ring-0 focus:outline-none" id="phaseDesc-${phase}">${getLocalizedValue(data.desc) || ''}</textarea>
+            </div>
+        `;
+        container.appendChild(phaseSettingsDiv);
+
+        // Render Plans Header with "Agregar Plan" button
+        const plansHeader = document.createElement("div");
+        plansHeader.className = "flex justify-between items-center border-t border-white/10 pt-6 mt-4 mb-2";
+        plansHeader.innerHTML = `
+            <span class="font-label-sm text-xs text-white font-bold block uppercase">[ PLANES DE ENTRENAMIENTO ]</span>
+            <button type="button" onclick="addNewPlanToPhase('${phase}')" class="font-label-sm text-[11px] bg-green-600 hover:bg-green-700 text-white font-bold px-3 py-1.5 uppercase rounded-sm transition-all flex items-center gap-1 cursor-pointer">
+                <span class="material-symbols-outlined text-[14px]">add</span> Agregar Plan
+            </button>
+        `;
+        container.appendChild(plansHeader);
+
+        // Render individual plans
+        const plansList = data.plans || [];
+        plansList.forEach((plan, index) => {
             const planCard = document.createElement("div");
-            planCard.className = "flex flex-col gap-4 border border-white/5 p-4 rounded-sm bg-[#181818] text-left";
+            planCard.className = "flex flex-col gap-4 border border-white/5 p-4 rounded-sm bg-[#181818] text-left relative";
             planCard.innerHTML = `
-                <span class="font-label-sm text-xs text-[var(--accent-color)] font-bold block mb-1 uppercase">[ TARJETA PLAN ${index + 1} / 03 ]</span>
+                <div class="flex justify-between items-center border-b border-white/5 pb-2 mb-1">
+                    <span class="font-label-sm text-xs text-[var(--accent-color)] font-bold uppercase">[ TARJETA PLAN ${index + 1} ]</span>
+                    <button type="button" onclick="deletePlanFromPhase('${phase}', ${index})" class="font-label-sm text-[10px] bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white px-2.5 py-1.5 uppercase rounded-sm transition-all flex items-center gap-0.5 cursor-pointer">
+                        <span class="material-symbols-outlined text-[12px]">delete</span> Eliminar
+                    </button>
+                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                     <div>
                         <label class="font-label-sm text-[10px] text-tertiary uppercase block mb-1">Nombre / Título del Plan</label>
-                        <input class="w-full bg-surface-container border border-white/10 rounded-sm text-white px-3 py-1.5 font-body-md text-xs focus:border-[var(--accent-color)] focus:ring-0 focus:outline-none" id="planTitle-${phase}-${index}" type="text" value="${getLocalizedValue(plan.level)}"/>
+                        <input class="w-full bg-surface-container border border-white/10 rounded-sm text-white px-3 py-1.5 font-body-md text-xs focus:border-[var(--accent-color)] focus:ring-0 focus:outline-none" id="planTitle-${phase}-${index}" type="text" value="${getLocalizedValue(plan.level).replace(/"/g, '&quot;')}"/>
                     </div>
                     <div>
                         <label class="font-label-sm text-[10px] text-tertiary uppercase block mb-1">Etiqueta / Badge</label>
-                        <input class="w-full bg-surface-container border border-white/10 rounded-sm text-white px-3 py-1.5 font-body-md text-xs focus:border-[var(--accent-color)] focus:ring-0 focus:outline-none" id="planBadge-${phase}-${index}" type="text" value="${getLocalizedValue(plan.badge)}"/>
+                        <input class="w-full bg-surface-container border border-white/10 rounded-sm text-white px-3 py-1.5 font-body-md text-xs focus:border-[var(--accent-color)] focus:ring-0 focus:outline-none" id="planBadge-${phase}-${index}" type="text" value="${getLocalizedValue(plan.badge).replace(/"/g, '&quot;')}"/>
                     </div>
                     <div>
                         <label class="font-label-sm text-[10px] text-tertiary uppercase block mb-1">Precio</label>
@@ -3152,11 +3276,11 @@
                     </div>
                     <div>
                         <label class="font-label-sm text-[10px] text-tertiary uppercase block mb-1">Duración</label>
-                        <input class="w-full bg-surface-container border border-white/10 rounded-sm text-white px-3 py-1.5 font-body-md text-xs focus:border-[var(--accent-color)] focus:ring-0 focus:outline-none" id="planDuration-${phase}-${index}" type="text" value="${getLocalizedValue(plan.duration)}"/>
+                        <input class="w-full bg-surface-container border border-white/10 rounded-sm text-white px-3 py-1.5 font-body-md text-xs focus:border-[var(--accent-color)] focus:ring-0 focus:outline-none" id="planDuration-${phase}-${index}" type="text" value="${getLocalizedValue(plan.duration).replace(/"/g, '&quot;')}"/>
                     </div>
                     <div>
                         <label class="font-label-sm text-[10px] text-tertiary uppercase block mb-1">Volumen Semanal</label>
-                        <input class="w-full bg-surface-container border border-white/10 rounded-sm text-white px-3 py-1.5 font-body-md text-xs focus:border-[var(--accent-color)] focus:ring-0 focus:outline-none" id="planVolume-${phase}-${index}" type="text" value="${getLocalizedValue(plan.volume)}"/>
+                        <input class="w-full bg-surface-container border border-white/10 rounded-sm text-white px-3 py-1.5 font-body-md text-xs focus:border-[var(--accent-color)] focus:ring-0 focus:outline-none" id="planVolume-${phase}-${index}" type="text" value="${getLocalizedValue(plan.volume).replace(/"/g, '&quot;')}"/>
                     </div>
                     <div>
                         <label class="font-label-sm text-[10px] text-tertiary uppercase block mb-1">ID de Precio o Link de Pago (Stripe)</label>
@@ -3170,6 +3294,32 @@
             `;
             container.appendChild(planCard);
         });
+    }
+
+    function addNewPlanToPhase(phase) {
+        saveCurrentPlansToState();
+        const newPlan = {
+            level: { en: "NEW PLAN", es: "NUEVO PLAN" },
+            duration: { en: "Monthly", es: "Mensual" },
+            volume: { en: "Customized", es: "Personalizado" },
+            focus: { en: "Plan description...", es: "Descripción del plan..." },
+            price: "$100",
+            badge: { en: "Plan", es: "Plan" },
+            stripeLink: ""
+        };
+        if (!phaseData[phase].plans) {
+            phaseData[phase].plans = [];
+        }
+        phaseData[phase].plans.push(newPlan);
+        loadPhasePlansForm();
+    }
+
+    function deletePlanFromPhase(phase, index) {
+        saveCurrentPlansToState();
+        if (confirm(currentLang === 'en' ? 'Are you sure you want to delete this plan?' : '¿Estás seguro de que deseas eliminar este plan?')) {
+            phaseData[phase].plans.splice(index, 1);
+            loadPhasePlansForm();
+        }
     }
 
     async function saveAdminChanges() {
@@ -3206,12 +3356,12 @@
                 const pbVal = document.getElementById(`adminCoachPB_${p}`).value;
                 const descVal = document.getElementById(`adminCoachDesc_${p}`).value;
                 
-                if (typeof coachData.sports[p].pb !== 'object') {
+                if (!coachData.sports[p].pb || typeof coachData.sports[p].pb !== 'object') {
                     coachData.sports[p].pb = { en: coachData.sports[p].pb, es: coachData.sports[p].pb };
                 }
                 coachData.sports[p].pb[currentLang] = pbVal;
 
-                if (typeof coachData.sports[p].desc !== 'object') {
+                if (!coachData.sports[p].desc || typeof coachData.sports[p].desc !== 'object') {
                     coachData.sports[p].desc = { en: coachData.sports[p].desc, es: coachData.sports[p].desc };
                 }
                 coachData.sports[p].desc[currentLang] = descVal;
@@ -3781,10 +3931,10 @@
         }
         const plan = clientsList[clientIndex].plan;
         
-        if (typeof plan.title !== 'object') plan.title = { en: plan.title, es: plan.title };
-        if (typeof plan.duration !== 'object') plan.duration = { en: plan.duration, es: plan.duration };
-        if (typeof plan.volume !== 'object') plan.volume = { en: plan.volume, es: plan.volume };
-        if (typeof plan.notes !== 'object') plan.notes = { en: plan.notes, es: plan.notes };
+        if (!plan.title || typeof plan.title !== 'object') plan.title = { en: plan.title, es: plan.title };
+        if (!plan.duration || typeof plan.duration !== 'object') plan.duration = { en: plan.duration, es: plan.duration };
+        if (!plan.volume || typeof plan.volume !== 'object') plan.volume = { en: plan.volume, es: plan.volume };
+        if (!plan.notes || typeof plan.notes !== 'object') plan.notes = { en: plan.notes, es: plan.notes };
         if (!plan.dailyNotes) plan.dailyNotes = {};
 
         plan.title[currentLang] = title || (currentLang === "en" ? "Custom Plan" : "Plan Personalizado");
