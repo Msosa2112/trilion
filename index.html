@@ -2290,8 +2290,16 @@
     let clientsList = null;
     let galleryData = null;
     let stripeConfig = null;
-    let uploadedImages = {}; // Temp device uploads
     let activePlansRenderedPhase = null;
+
+    const AdminPanelForm = (() => {
+        let uploadedImages = {};
+        return {
+            resetImages: () => { uploadedImages = {}; },
+            getImage: (key) => uploadedImages[key],
+            setImage: (key, val) => { uploadedImages[key] = val; }
+        };
+    })();
 
     // Load state from local storage or fallback to defaults
     function initSystemData() {
@@ -2985,7 +2993,7 @@
         }, 10);
 
         // Reset temporary uploads
-        uploadedImages = {};
+        AdminPanelForm.resetImages();
         activePlansRenderedPhase = null;
 
         // Populate panel inputs and previews with active states
@@ -3341,12 +3349,12 @@
             }
 
             // Upload Coach Photo if changed
-            if (uploadedImages.coachPhoto) {
-                const url = await uploadBase64OrFileToSupabase(uploadedImages.coachPhoto, "coachPhoto");
+            if (AdminPanelForm.getImage('coachPhoto')) {
+                const url = await uploadBase64OrFileToSupabase(AdminPanelForm.getImage('coachPhoto'), "coachPhoto");
                 coachData.photo = url;
             }
-            if (uploadedImages.coachPhoto_mobile) {
-                const urlMobile = await uploadBase64OrFileToSupabase(uploadedImages.coachPhoto_mobile, "coachPhoto_mobile");
+            if (AdminPanelForm.getImage('coachPhoto_mobile')) {
+                const urlMobile = await uploadBase64OrFileToSupabase(AdminPanelForm.getImage('coachPhoto_mobile'), "coachPhoto_mobile");
                 coachData.photoMobile = urlMobile;
             }
 
@@ -3366,23 +3374,23 @@
                 }
                 coachData.sports[p].desc[currentLang] = descVal;
 
-                if (uploadedImages[`phaseBg_${p}`]) {
-                    const url = await uploadBase64OrFileToSupabase(uploadedImages[`phaseBg_${p}`], `phaseBg_${p}`);
+                if (AdminPanelForm.getImage(`phaseBg_${p}`)) {
+                    const url = await uploadBase64OrFileToSupabase(AdminPanelForm.getImage(`phaseBg_${p}`), `phaseBg_${p}`);
                     phaseData[p].bg = url;
                 }
-                if (uploadedImages[`phaseBg_${p}_mobile`]) {
-                    const urlMobile = await uploadBase64OrFileToSupabase(uploadedImages[`phaseBg_${p}_mobile`], `phaseBg_${p}_mobile`);
+                if (AdminPanelForm.getImage(`phaseBg_${p}_mobile`)) {
+                    const urlMobile = await uploadBase64OrFileToSupabase(AdminPanelForm.getImage(`phaseBg_${p}_mobile`), `phaseBg_${p}_mobile`);
                     phaseData[p].bgMobile = urlMobile;
                 }
             }
 
             // Upload CTA Background if changed
-            if (uploadedImages.ctaBg) {
-                const url = await uploadBase64OrFileToSupabase(uploadedImages.ctaBg, "ctaBg");
+            if (AdminPanelForm.getImage('ctaBg')) {
+                const url = await uploadBase64OrFileToSupabase(AdminPanelForm.getImage('ctaBg'), "ctaBg");
                 localStorage.setItem("ctaBg", url);
             }
-            if (uploadedImages.ctaBg_mobile) {
-                const urlMobile = await uploadBase64OrFileToSupabase(uploadedImages.ctaBg_mobile, "ctaBg_mobile");
+            if (AdminPanelForm.getImage('ctaBg_mobile')) {
+                const urlMobile = await uploadBase64OrFileToSupabase(AdminPanelForm.getImage('ctaBg_mobile'), "ctaBg_mobile");
                 localStorage.setItem("ctaBgMobile", urlMobile);
             }
 
@@ -3622,8 +3630,8 @@
             croppedMobileBase64 = croppedBase64;
             
             // Save crops
-            uploadedImages[cropperImageKey] = croppedDesktopBase64;
-            uploadedImages[cropperImageKey + "_mobile"] = croppedMobileBase64;
+            AdminPanelForm.setImage(cropperImageKey, croppedDesktopBase64);
+            AdminPanelForm.setImage(cropperImageKey + "_mobile", croppedMobileBase64);
             
             // Update admin preview
             let previewId = "";
