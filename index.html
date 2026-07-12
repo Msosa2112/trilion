@@ -1238,7 +1238,7 @@
         translatePage();
     }
 
-    function translatePage() {
+    function applyTranslationsToDOM() {
         document.querySelectorAll("[data-i18n]").forEach(elem => {
             const key = elem.getAttribute("data-i18n");
             let translation = translations[currentLang][key];
@@ -1256,7 +1256,9 @@
                 }
             }
         });
-        
+    }
+
+    function updateLanguageToggleUI() {
         // Update language selector active class
         const btnEn = document.getElementById("lang-btn-en");
         const btnEs = document.getElementById("lang-btn-es");
@@ -1289,7 +1291,9 @@
                 btnEnMob.classList.add("text-tertiary");
             }
         }
+    }
 
+    function updatePhaseSpecificTexts() {
         // Update phase specific texts in the active language
         const phaseDataActive = phaseData ? phaseData[activePhase] : null;
         if (phaseDataActive) {
@@ -1303,14 +1307,9 @@
             if (mobileHeroTitle) mobileHeroTitle.innerText = getLocalizedValue(phaseDataActive.plansTitle);
             document.title = `${getLocalizedValue(phaseDataActive.plansTitle)} | TRI-LION ACADEMY`;
         }
+    }
 
-        // Re-render UI elements
-        renderPlans();
-        renderCoach();
-        filterSchedule(activeScheduleFilter);
-        renderGallery();
-        updateResponsiveBackgrounds();
-
+    function refreshAthleteViewIfLoggedIn() {
         // Refresh athlete view if logged in
         const athletePlanView = document.getElementById("athletePlanView");
         if (athletePlanView && !athletePlanView.classList.contains("hidden")) {
@@ -1319,6 +1318,21 @@
                 loginAthlete();
             }
         }
+    }
+
+    function translatePage() {
+        applyTranslationsToDOM();
+        updateLanguageToggleUI();
+        updatePhaseSpecificTexts();
+
+        // Re-render UI elements
+        renderPlans();
+        renderCoach();
+        filterSchedule(activeScheduleFilter);
+        renderGallery();
+        updateResponsiveBackgrounds();
+
+        refreshAthleteViewIfLoggedIn();
     }
 
 
