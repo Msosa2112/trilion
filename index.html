@@ -4784,14 +4784,19 @@
         completeWorkout(workoutId, feedback);
     }
 
-    function renderAdminChatFeed(client) {
-        const feed = document.getElementById("adminChatFeed");
+    function renderChatFeed(client, isCoachView) {
+        const feedId = isCoachView ? "adminChatFeed" : "athleteChatFeed";
+        const feed = document.getElementById(feedId);
         if (!feed) return;
         feed.innerHTML = "";
         
         const messages = client.chatMessages || [];
         if (messages.length === 0) {
-            feed.innerHTML = `<div class="text-center py-8 text-tertiary italic">No hay mensajes en el chat. Envíale un mensaje o plan de entrenamiento.</div>`;
+            const emptyText = isCoachView
+                ? "No hay mensajes en el chat. Envíale un mensaje o plan de entrenamiento."
+                : "No hay mensajes. Comienza saludando a tu coach.";
+            const pyClass = isCoachView ? "py-8" : "py-12";
+            feed.innerHTML = `<div class="text-center ${pyClass} text-tertiary italic">${emptyText}</div>`;
             return;
         }
         
@@ -4800,19 +4805,24 @@
             const time = new Date(msg.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
             
             if (msg.type === 'text') {
-                if (msg.sender === 'coach') {
+                const isMyMessage = (isCoachView && msg.sender === 'coach') || (!isCoachView && msg.sender === 'athlete');
+                
+                if (isMyMessage) {
                     div.className = "flex justify-end";
+                    const paddingClass = isCoachView ? "py-2" : "py-2.5";
                     div.innerHTML = `
-                        <div class="bg-[rgba(var(--accent-color-rgb),0.1)] border border-[var(--accent-color)]/30 rounded-sm py-2 px-3 max-w-[80%] text-white text-left">
+                        <div class="bg-[rgba(var(--accent-color-rgb),0.1)] border border-[var(--accent-color)]/30 rounded-sm ${paddingClass} px-3 max-w-[80%] text-white text-left">
                             <p class="mb-0.5">${msg.text}</p>
                             <span class="text-[9px] text-white/30 block text-right">${time}</span>
                         </div>
                     `;
                 } else {
                     div.className = "flex justify-start";
+                    const paddingClass = isCoachView ? "py-2" : "py-2.5";
+                    const senderName = isCoachView ? client.name : "COACH LUIS";
                     div.innerHTML = `
-                        <div class="bg-surface-container border border-white/5 rounded-sm py-2 px-3 max-w-[80%] text-white text-left">
-                            <span class="text-[9px] text-[var(--accent-color)] font-bold block mb-0.5 uppercase">${client.name}</span>
+                        <div class="bg-surface-container border border-white/5 rounded-sm ${paddingClass} px-3 max-w-[80%] text-white text-left">
+                            <span class="text-[9px] text-[var(--accent-color)] font-bold block mb-0.5 uppercase">${senderName}</span>
                             <p class="mb-0.5">${msg.text}</p>
                             <span class="text-[9px] text-white/30 block text-right">${time}</span>
                         </div>
@@ -4832,15 +4842,51 @@
                     `;
                 });
                 
-                const statusBadge = workout.completed ? 
-                    `<span class="px-2 py-0.5 bg-green-500/20 text-green-400 font-bold border border-green-500/30 text-[9px] uppercase">${t("chat_status_completed")}</span>` :
-                    `<span class="px-2 py-0.5 bg-yellow-500/20 text-yellow-400 font-bold border border-yellow-500/30 text-[9px] uppercase">${t("chat_status_pending")}</span>`;
-                    
-                const feedbackHtml = workout.completed && workout.feedback ?
-                    `<div class="mt-3 pt-2.5 border-t border-white/10 text-white/80">
-                        <span class="font-bold text-[9px] text-[var(--accent-color)] uppercase tracking-wider block mb-0.5">${t("workout_feedback_label")}</span>
-                        <p class="italic text-[11px] font-body-md">"${workout.feedback}"</p>
-                    </div>` : '';
+                let feedbackArea = "";
+                let statusBadge = "";
+
+                if (isCoachView) {
+                    statusBadge = workout.completed ?
+                        `<span class="px-2 py-0.5 bg-green-500/20 text-green-400 font-bold border border-green-500/30 text-[9px] uppercase">${t("chat_status_completed")}</span>` :
+                        `<span class="px-2 py-0.5 bg-yellow-500/20 text-yellow-400 font-bold border border-yellow-500/30 text-[9px] uppercase">${t("chat_status_pending")}</span>`;
+
+                    feedbackArea = workout.completed && workout.feedback ?
+                        `<div class="mt-3 pt-2.5 border-t border-white/10 text-white/80">
+                            <span class="font-bold text-[9px] text-[var(--accent-color)] uppercase tracking-wider block mb-0.5">${t("workout_feedback_label")}</span>
+                            <p class="italic text-[11px] font-body-md">"${workout.feedback}"</p>
+                        </div>` : '';
+                } else {
+                    statusBadge = `<span class="px-2 py-0.5 bg-yellow-500/10 text-yellow-400 font-bold border border-yellow-500/20 text-[9px] uppercase ${workout.completed ? 'hidden' : ''}">${t("chat_status_pending")}</span>`;
+
+                    if (workout.completed) {
+                        feedbackArea = `
+                            <div class="flex flex-col gap-1 mt-3 pt-2.5 border-t border-white/10">
+                                <div class="flex items-center gap-1.5 text-green-400 font-bold text-[10px] uppercase">
+                                    <span class="material-symbols-outlined text-sm">check_circle</span>
+                                    <span>${t("chat_status_completed")}</span>
+                                </div>
+                                ${workout.feedback ? `<p class="italic text-tertiary text-[11px] mt-1 font-body-md">"${workout.feedback}"</p>` : ''}
+                            </div>
+                        `;
+                    } else {
+                        feedbackArea = `
+                            <div class="mt-4 pt-3 border-t border-white/10" id="workoutFooter-${msg.id}">
+                                <button onclick="showWorkoutFeedbackForm('${msg.id}')" class="w-full font-label-sm text-[10px] bg-[var(--accent-color)] text-black hover:bg-white font-bold py-2 uppercase border border-black transition-all text-center rounded-sm">
+                                    ${t("btn_complete_workout")}
+                                </button>
+                            </div>
+                            <div class="mt-4 pt-3 border-t border-white/10 hidden flex flex-col gap-2" id="workoutFeedbackForm-${msg.id}">
+                                <label class="font-label-sm text-[9px] text-tertiary uppercase block">${t("workout_feedback_placeholder")}</label>
+                                <div class="flex gap-2">
+                                    <input class="flex-1 bg-[#121212] border border-white/10 rounded-sm text-white px-2 py-1.5 text-[11px] focus:outline-none" id="workoutFeedbackInput-${msg.id}" placeholder="e.g. 50 mins, felt good"/>
+                                    <button onclick="submitWorkoutCompletion('${msg.id}')" class="bg-white text-black font-bold px-3 py-1.5 text-[10px] uppercase transition-all hover:bg-neutral-200 rounded-sm">
+                                        ${t("btn_confirm_completion")}
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
 
                 div.className = "w-full flex justify-center";
                 div.innerHTML = `
@@ -4865,7 +4911,7 @@
                                 </tbody>
                             </table>
                         </div>
-                        ${feedbackHtml}
+                        ${feedbackArea}
                         <span class="text-[9px] text-white/30 block text-right mt-3">${time}</span>
                     </div>
                 `;
@@ -4877,117 +4923,12 @@
         feed.scrollTop = feed.scrollHeight;
     }
 
-    function renderAthleteChatFeed(client) {
-        const feed = document.getElementById("athleteChatFeed");
-        if (!feed) return;
-        feed.innerHTML = "";
-        
-        const messages = client.chatMessages || [];
-        if (messages.length === 0) {
-            feed.innerHTML = `<div class="text-center py-12 text-tertiary italic">No hay mensajes. Comienza saludando a tu coach.</div>`;
-            return;
-        }
-        
-        messages.forEach(msg => {
-            const div = document.createElement("div");
-            const time = new Date(msg.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-            
-            if (msg.type === 'text') {
-                if (msg.sender === 'athlete') {
-                    div.className = "flex justify-end";
-                    div.innerHTML = `
-                        <div class="bg-[rgba(var(--accent-color-rgb),0.1)] border border-[var(--accent-color)]/30 rounded-sm py-2.5 px-3 max-w-[80%] text-white text-left">
-                            <p class="mb-0.5">${msg.text}</p>
-                            <span class="text-[9px] text-white/30 block text-right">${time}</span>
-                        </div>
-                    `;
-                } else {
-                    div.className = "flex justify-start";
-                    div.innerHTML = `
-                        <div class="bg-surface-container border border-white/5 rounded-sm py-2.5 px-3 max-w-[80%] text-white text-left">
-                            <span class="text-[9px] text-[var(--accent-color)] font-bold block mb-0.5 uppercase">COACH LUIS</span>
-                            <p class="mb-0.5">${msg.text}</p>
-                            <span class="text-[9px] text-white/30 block text-right">${time}</span>
-                        </div>
-                    `;
-                }
-            } else if (msg.type === 'workout') {
-                const workout = msg.workout;
-                let rowsHtml = "";
-                workout.exercises.forEach((ex, idx) => {
-                    rowsHtml += `
-                        <tr class="${idx % 2 === 0 ? 'bg-white/5' : 'bg-transparent'}">
-                            <td class="py-1.5 px-2 border-r border-white/5 font-bold">${ex.name}</td>
-                            <td class="py-1.5 px-2 border-r border-white/5 text-center">${ex.sets || "-"}</td>
-                            <td class="py-1.5 px-2 border-r border-white/5 text-center">${ex.reps || "-"}</td>
-                            <td class="py-1.5 px-2 text-center">${ex.intensity || "-"}</td>
-                        </tr>
-                    `;
-                });
-                
-                let footerArea = "";
-                if (workout.completed) {
-                    footerArea = `
-                        <div class="flex flex-col gap-1 mt-3 pt-2.5 border-t border-white/10">
-                            <div class="flex items-center gap-1.5 text-green-400 font-bold text-[10px] uppercase">
-                                <span class="material-symbols-outlined text-sm">check_circle</span>
-                                <span>${t("chat_status_completed")}</span>
-                            </div>
-                            ${workout.feedback ? `<p class="italic text-tertiary text-[11px] mt-1 font-body-md">"${workout.feedback}"</p>` : ''}
-                        </div>
-                    `;
-                } else {
-                    footerArea = `
-                        <div class="mt-4 pt-3 border-t border-white/10" id="workoutFooter-${msg.id}">
-                            <button onclick="showWorkoutFeedbackForm('${msg.id}')" class="w-full font-label-sm text-[10px] bg-[var(--accent-color)] text-black hover:bg-white font-bold py-2 uppercase border border-black transition-all text-center rounded-sm">
-                                ${t("btn_complete_workout")}
-                            </button>
-                        </div>
-                        <div class="mt-4 pt-3 border-t border-white/10 hidden flex flex-col gap-2" id="workoutFeedbackForm-${msg.id}">
-                            <label class="font-label-sm text-[9px] text-tertiary uppercase block">${t("workout_feedback_placeholder")}</label>
-                            <div class="flex gap-2">
-                                <input class="flex-1 bg-[#121212] border border-white/10 rounded-sm text-white px-2 py-1.5 text-[11px] focus:outline-none" id="workoutFeedbackInput-${msg.id}" placeholder="e.g. 50 mins, felt good"/>
-                                <button onclick="submitWorkoutCompletion('${msg.id}')" class="bg-white text-black font-bold px-3 py-1.5 text-[10px] uppercase transition-all hover:bg-neutral-200 rounded-sm">
-                                    ${t("btn_confirm_completion")}
-                                </button>
-                            </div>
-                        </div>
-                    `;
-                }
+    function renderAdminChatFeed(client) {
+        renderChatFeed(client, true);
+    }
 
-                div.className = "w-full flex justify-center";
-                div.innerHTML = `
-                    <div class="w-full bg-[#181818] border-l-4 border-[var(--accent-color)] rounded-sm p-4 text-left shadow-lg border-y border-r border-white/10">
-                        <div class="flex justify-between items-center mb-3">
-                            <h5 class="font-headline-md text-base text-white uppercase italic tracking-wider">${workout.title}</h5>
-                            <span class="px-2 py-0.5 bg-yellow-500/10 text-yellow-400 font-bold border border-yellow-500/20 text-[9px] uppercase ${workout.completed ? 'hidden' : ''}">${t("chat_status_pending")}</span>
-                        </div>
-                        ${workout.notes ? `<p class="text-tertiary mb-3 text-[11px] leading-relaxed whitespace-pre-wrap">${workout.notes}</p>` : ''}
-                        <div class="border border-white/10 rounded-sm overflow-hidden text-[10px]">
-                            <table class="w-full text-left border-collapse">
-                                <thead>
-                                    <tr class="bg-white/10 border-b border-white/10 text-[9px] font-label-sm uppercase tracking-wider text-tertiary">
-                                        <th class="py-1.5 px-2 border-r border-white/10">${t("workout_card_exercises")}</th>
-                                        <th class="py-1.5 px-2 border-r border-white/10 text-center">${t("workout_card_sets")}</th>
-                                        <th class="py-1.5 px-2 border-r border-white/10 text-center">${t("workout_card_reps")}</th>
-                                        <th class="py-1.5 px-2 text-center">${t("workout_card_intensity")}</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-white/5">
-                                    ${rowsHtml}
-                                </tbody>
-                            </table>
-                        </div>
-                        ${footerArea}
-                        <span class="text-[9px] text-white/30 block text-right mt-3">${time}</span>
-                    </div>
-                `;
-            }
-            
-            feed.appendChild(div);
-        });
-        
-        feed.scrollTop = feed.scrollHeight;
+    function renderAthleteChatFeed(client) {
+        renderChatFeed(client, false);
     }
 
     function showWorkoutFeedbackForm(msgId) {
