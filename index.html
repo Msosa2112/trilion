@@ -4669,13 +4669,15 @@
             days.push({ key: "", label: t("day_general") });
         }
 
+        const todayIndex = new Date().getDay();
+        const dayKeys = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+        const todayKey = dayKeys[todayIndex];
+
         days.forEach(day => {
             const dayWorkouts = workouts.filter(w => (w.workout.day || "") === day.key);
             
             const dayCard = document.createElement("div");
-            const todayIndex = new Date().getDay(); 
-            const dayKeys = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-            const isToday = dayKeys[todayIndex] === day.key;
+            const isToday = todayKey === day.key;
             
             dayCard.className = `bg-[#181818] border ${isToday ? 'border-[var(--accent-color)]/30 bg-[#202020]' : 'border-white/5'} p-4 rounded-sm flex flex-col gap-3 text-xs`;
             
