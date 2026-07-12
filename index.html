@@ -4513,8 +4513,8 @@
     }
 
     // --- Athlete and Coach Weekly Calendar Logic ---
-    function renderAdminClientCalendar(client) {
-        const container = document.getElementById("adminClientCalendarDays");
+    function renderCalendar(client, containerId, isReadOnly) {
+        const container = document.getElementById(containerId);
         if (!container) return;
         container.innerHTML = "";
 
@@ -4525,80 +4525,182 @@
             { key: "thursday", label: t("day_thursday") },
             { key: "friday", label: t("day_friday") },
             { key: "saturday", label: t("day_saturday") },
-            { key: "sunday", label: t("day_sunday") },
-            { key: "", label: t("day_general") }
+            { key: "sunday", label: t("day_sunday") }
         ];
 
         const workouts = (client.chatMessages || []).filter(m => m.type === 'workout');
+        const hasGeneralWorkouts = workouts.some(w => !w.workout.day);
+
+        if (!isReadOnly || hasGeneralWorkouts) {
+            days.push({ key: "", label: t("day_general") });
+        }
 
         days.forEach(day => {
             const dayWorkouts = workouts.filter(w => (w.workout.day || "") === day.key);
             
             const dayCard = document.createElement("div");
-            dayCard.className = "bg-[#121212] border border-white/5 p-3.5 rounded-sm flex flex-col gap-2.5 text-xs";
+            const todayIndex = new Date().getDay();
+            const dayKeys = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+            const isToday = dayKeys[todayIndex] === day.key;
+
+            if (isReadOnly) {
+                dayCard.className = `bg-[#181818] border ${isToday ? 'border-[var(--accent-color)]/30 bg-[#202020]' : 'border-white/5'} p-4 rounded-sm flex flex-col gap-3 text-xs`;
+            } else {
+                dayCard.className = "bg-[#121212] border border-white/5 p-3.5 rounded-sm flex flex-col gap-2.5 text-xs";
+            }
             
             let workoutsHtml = "";
             if (dayWorkouts.length === 0) {
-                workoutsHtml = `<div class="text-tertiary italic text-[11px] py-1">${t("no_workouts_scheduled")}</div>`;
+                workoutsHtml = `<div class="text-tertiary italic ${isReadOnly ? 'text-xs' : 'text-[11px]'} py-1">${t("no_workouts_scheduled")}</div>`;
             } else {
                 dayWorkouts.forEach(w => {
                     let exRows = "";
-                    w.workout.exercises.forEach(ex => {
-                        exRows += `<div class="text-tertiary text-[10px]">• ${ex.name} (${ex.sets || "-"}x${ex.reps || "-"} - ${ex.intensity || "-"})</div>`;
-                    });
+                    if (isReadOnly) {
+                        w.workout.exercises.forEach((ex, idx) => {
+                            exRows += `
+                                <tr class="${idx % 2 === 0 ? 'bg-white/5' : 'bg-transparent'}">
+                                    <td class="py-1 px-2 border-r border-white/5 font-bold">${ex.name}</td>
+                                    <td class="py-1 px-2 border-r border-white/5 text-center">${ex.sets || "-"}</td>
+                                    <td class="py-1 px-2 border-r border-white/5 text-center">${ex.reps || "-"}</td>
+                                    <td class="py-1 px-2 text-center">${ex.intensity || "-"}</td>
+                                </tr>
+                            `;
+                        });
+                    } else {
+                        w.workout.exercises.forEach(ex => {
+                            exRows += `<div class="text-tertiary text-[10px]">• ${ex.name} (${ex.sets || "-"}x${ex.reps || "-"} - ${ex.intensity || "-"})</div>`;
+                        });
+                    }
 
-                    workoutsHtml += `
-                        <div class="bg-surface-container border border-white/5 rounded-sm p-3 flex flex-col gap-2 relative">
-                            <div class="flex justify-between items-start">
-                                <h6 class="font-bold text-white uppercase italic text-[13px] tracking-wide">${w.workout.title}</h6>
-                                <span class="px-1.5 py-0.5 rounded-sm text-[9px] font-bold uppercase ${w.workout.completed ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/20'}">
-                                    ${w.workout.completed ? t("chat_status_completed") : t("chat_status_pending")}
-                                </span>
-                            </div>
-                            ${w.workout.notes ? `<p class="text-tertiary text-[11px] leading-relaxed italic whitespace-pre-wrap">"${w.workout.notes}"</p>` : ''}
-                            <div class="flex flex-col gap-1 border-t border-white/5 pt-2">
-                                ${exRows}
-                            </div>
-                            ${w.workout.completed && w.workout.feedback ? `
-                                <div class="bg-black/20 p-2 border border-white/5 rounded-sm text-[11px] mt-1 font-body-md text-tertiary">
-                                    <span class="text-[9px] text-[var(--accent-color)] font-bold block uppercase">${t("workout_feedback_label")}</span>
-                                    "${w.workout.feedback}"
+                    if (isReadOnly) {
+                        let footerArea = "";
+                        if (w.workout.completed) {
+                            footerArea = `
+                                <div class="flex flex-col gap-1 mt-3 pt-2.5 border-t border-white/10">
+                                    <div class="flex items-center gap-1.5 text-green-400 font-bold text-[10px] uppercase">
+                                        <span class="material-symbols-outlined text-sm">check_circle</span>
+                                        <span>${t("chat_status_completed")}</span>
+                                    </div>
+                                    ${w.workout.feedback ? `<p class="italic text-tertiary text-[11px] mt-1 font-body-md">"${w.workout.feedback}"</p>` : ''}
                                 </div>
-                            ` : ''}
-                            <div class="flex gap-2 justify-end mt-1 border-t border-white/5 pt-2">
-                                <button onclick="unlinkWorkoutFromCalendar('${client.email}', '${w.id}')" class="text-tertiary hover:text-white font-label-sm text-[10px] uppercase transition-colors">
-                                    ${currentLang === 'en' ? 'Unlink' : 'Desvincular'}
-                                </button>
-                                <button onclick="deleteWorkoutFromCalendar('${client.email}', '${w.id}')" class="text-red-400 hover:text-red-300 font-label-sm text-[10px] uppercase transition-colors">
-                                    ${currentLang === 'en' ? 'Delete' : 'Eliminar'}
-                                </button>
+                            `;
+                        } else {
+                            footerArea = `
+                                <div class="mt-3 pt-2.5 border-t border-white/10" id="calWorkoutFooter-${w.id}">
+                                    <button onclick="showCalWorkoutFeedbackForm('${w.id}')" class="w-full font-label-sm text-[10px] bg-[var(--accent-color)] text-black hover:bg-white font-bold py-2 uppercase border border-black transition-all text-center rounded-sm">
+                                        ${t("btn_complete_workout")}
+                                    </button>
+                                </div>
+                                <div class="mt-3 pt-2.5 border-t border-white/10 hidden flex flex-col gap-2" id="calWorkoutFeedbackForm-${w.id}">
+                                    <label class="font-label-sm text-[9px] text-tertiary uppercase block">${t("workout_feedback_placeholder")}</label>
+                                    <div class="flex gap-2">
+                                        <input class="flex-1 bg-[#121212] border border-white/10 rounded-sm text-white px-2 py-1.5 text-[11px] focus:outline-none" id="calWorkoutFeedbackInput-${w.id}" placeholder="e.g. Felt great!"/>
+                                        <button onclick="submitCalWorkoutCompletion('${w.id}')" class="bg-white text-black font-bold px-3 py-1.5 text-[10px] uppercase transition-all hover:bg-neutral-200 rounded-sm">
+                                            ${t("btn_confirm_completion")}
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }
+
+                        workoutsHtml += `
+                            <div class="bg-[#121212] border border-white/5 rounded-sm p-4 flex flex-col gap-2 relative mt-2">
+                                <div class="flex justify-between items-center mb-1">
+                                    <h6 class="font-headline-md text-sm text-white uppercase italic tracking-wider">${w.workout.title}</h6>
+                                    <span class="px-2 py-0.5 bg-yellow-500/10 text-yellow-400 font-bold border border-yellow-500/20 text-[9px] uppercase ${w.workout.completed ? 'hidden' : ''}">${t("chat_status_pending")}</span>
+                                </div>
+                                ${w.workout.notes ? `<p class="text-tertiary mb-2 text-[11px] leading-relaxed whitespace-pre-wrap">${w.workout.notes}</p>` : ''}
+
+                                <div class="border border-white/10 rounded-sm overflow-hidden text-[10px] mt-1">
+                                    <table class="w-full text-left border-collapse">
+                                        <thead>
+                                            <tr class="bg-white/10 border-b border-white/10 text-[9px] font-label-sm uppercase tracking-wider text-tertiary">
+                                                <th class="py-1 px-2 border-r border-white/10">${t("workout_card_exercises")}</th>
+                                                <th class="py-1 px-2 border-r border-white/10 text-center">${t("workout_card_sets")}</th>
+                                                <th class="py-1 px-2 border-r border-white/10 text-center">${t("workout_card_reps")}</th>
+                                                <th class="py-1 px-2 text-center">${t("workout_card_intensity")}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-white/5">
+                                            ${exRows}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                ${footerArea}
                             </div>
-                        </div>
-                    `;
+                        `;
+                    } else {
+                        workoutsHtml += `
+                            <div class="bg-surface-container border border-white/5 rounded-sm p-3 flex flex-col gap-2 relative">
+                                <div class="flex justify-between items-start">
+                                    <h6 class="font-bold text-white uppercase italic text-[13px] tracking-wide">${w.workout.title}</h6>
+                                    <span class="px-1.5 py-0.5 rounded-sm text-[9px] font-bold uppercase ${w.workout.completed ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/20'}">
+                                        ${w.workout.completed ? t("chat_status_completed") : t("chat_status_pending")}
+                                    </span>
+                                </div>
+                                ${w.workout.notes ? `<p class="text-tertiary text-[11px] leading-relaxed italic whitespace-pre-wrap">"${w.workout.notes}"</p>` : ''}
+                                <div class="flex flex-col gap-1 border-t border-white/5 pt-2">
+                                    ${exRows}
+                                </div>
+                                ${w.workout.completed && w.workout.feedback ? `
+                                    <div class="bg-black/20 p-2 border border-white/5 rounded-sm text-[11px] mt-1 font-body-md text-tertiary">
+                                        <span class="text-[9px] text-[var(--accent-color)] font-bold block uppercase">${t("workout_feedback_label")}</span>
+                                        "${w.workout.feedback}"
+                                    </div>
+                                ` : ''}
+                                <div class="flex gap-2 justify-end mt-1 border-t border-white/5 pt-2">
+                                    <button onclick="unlinkWorkoutFromCalendar('${client.email}', '${w.id}')" class="text-tertiary hover:text-white font-label-sm text-[10px] uppercase transition-colors">
+                                        ${currentLang === 'en' ? 'Unlink' : 'Desvincular'}
+                                    </button>
+                                    <button onclick="deleteWorkoutFromCalendar('${client.email}', '${w.id}')" class="text-red-400 hover:text-red-300 font-label-sm text-[10px] uppercase transition-colors">
+                                        ${currentLang === 'en' ? 'Delete' : 'Eliminar'}
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }
                 });
             }
 
-            let schedBtn = "";
-            if (day.key) {
-                schedBtn = `
-                    <button onclick="quickOpenWorkoutComposer('${day.key}')" class="text-[var(--accent-color)] hover:text-white font-bold text-[10px] uppercase font-label-sm flex items-center gap-0.5">
-                        <span class="material-symbols-outlined text-xs">add</span> ${t("btn_schedule_here")}
-                    </button>
+            if (isReadOnly) {
+                dayCard.innerHTML = `
+                    <div class="flex justify-between items-center border-b border-white/10 pb-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-white uppercase italic tracking-wider text-sm">${day.label}</span>
+                            ${isToday ? `<span class="px-1.5 py-0.5 bg-[var(--accent-color)]/20 text-[var(--accent-color)] font-bold border border-[var(--accent-color)]/30 rounded-sm text-[8px] uppercase tracking-wider font-label-sm">HOY</span>` : ''}
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-2.5">
+                        ${workoutsHtml}
+                    </div>
+                `;
+            } else {
+                let schedBtn = "";
+                if (day.key) {
+                    schedBtn = `
+                        <button onclick="quickOpenWorkoutComposer('${day.key}')" class="text-[var(--accent-color)] hover:text-white font-bold text-[10px] uppercase font-label-sm flex items-center gap-0.5">
+                            <span class="material-symbols-outlined text-xs">add</span> ${t("btn_schedule_here")}
+                        </button>
+                    `;
+                }
+
+                dayCard.innerHTML = `
+                    <div class="flex justify-between items-center border-b border-white/5 pb-2">
+                        <span class="font-bold text-white uppercase italic tracking-wider text-[12px]">${day.label}</span>
+                        ${schedBtn}
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        ${workoutsHtml}
+                    </div>
                 `;
             }
-
-            dayCard.innerHTML = `
-                <div class="flex justify-between items-center border-b border-white/5 pb-2">
-                    <span class="font-bold text-white uppercase italic tracking-wider text-[12px]">${day.label}</span>
-                    ${schedBtn}
-                </div>
-                <div class="flex flex-col gap-2">
-                    ${workoutsHtml}
-                </div>
-            `;
             
             container.appendChild(dayCard);
         });
+    }
+
+    function renderAdminClientCalendar(client) {
+        renderCalendar(client, "adminClientCalendarDays", false);
     }
 
     function quickOpenWorkoutComposer(dayKey) {
@@ -4649,126 +4751,7 @@
     }
 
     function renderAthleteCalendar(client) {
-        const container = document.getElementById("athleteCalendarDays");
-        if (!container) return;
-        container.innerHTML = "";
-
-        const days = [
-            { key: "monday", label: t("day_monday") },
-            { key: "tuesday", label: t("day_tuesday") },
-            { key: "wednesday", label: t("day_wednesday") },
-            { key: "thursday", label: t("day_thursday") },
-            { key: "friday", label: t("day_friday") },
-            { key: "saturday", label: t("day_saturday") },
-            { key: "sunday", label: t("day_sunday") }
-        ];
-        
-        const workouts = (client.chatMessages || []).filter(m => m.type === 'workout');
-        const hasGeneralWorkouts = workouts.some(w => !w.workout.day);
-        if (hasGeneralWorkouts) {
-            days.push({ key: "", label: t("day_general") });
-        }
-
-        days.forEach(day => {
-            const dayWorkouts = workouts.filter(w => (w.workout.day || "") === day.key);
-            
-            const dayCard = document.createElement("div");
-            const todayIndex = new Date().getDay(); 
-            const dayKeys = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-            const isToday = dayKeys[todayIndex] === day.key;
-            
-            dayCard.className = `bg-[#181818] border ${isToday ? 'border-[var(--accent-color)]/30 bg-[#202020]' : 'border-white/5'} p-4 rounded-sm flex flex-col gap-3 text-xs`;
-            
-            let workoutsHtml = "";
-            if (dayWorkouts.length === 0) {
-                workoutsHtml = `<div class="text-tertiary italic text-xs py-1">${t("no_workouts_scheduled")}</div>`;
-            } else {
-                dayWorkouts.forEach(w => {
-                    let exRows = "";
-                    w.workout.exercises.forEach((ex, idx) => {
-                        exRows += `
-                            <tr class="${idx % 2 === 0 ? 'bg-white/5' : 'bg-transparent'}">
-                                <td class="py-1 px-2 border-r border-white/5 font-bold">${ex.name}</td>
-                                <td class="py-1 px-2 border-r border-white/5 text-center">${ex.sets || "-"}</td>
-                                <td class="py-1 px-2 border-r border-white/5 text-center">${ex.reps || "-"}</td>
-                                <td class="py-1 px-2 text-center">${ex.intensity || "-"}</td>
-                            </tr>
-                        `;
-                    });
-
-                    let footerArea = "";
-                    if (w.workout.completed) {
-                        footerArea = `
-                            <div class="flex flex-col gap-1 mt-3 pt-2.5 border-t border-white/10">
-                                <div class="flex items-center gap-1.5 text-green-400 font-bold text-[10px] uppercase">
-                                    <span class="material-symbols-outlined text-sm">check_circle</span>
-                                    <span>${t("chat_status_completed")}</span>
-                                </div>
-                                ${w.workout.feedback ? `<p class="italic text-tertiary text-[11px] mt-1 font-body-md">"${w.workout.feedback}"</p>` : ''}
-                            </div>
-                        `;
-                    } else {
-                        footerArea = `
-                            <div class="mt-3 pt-2.5 border-t border-white/10" id="calWorkoutFooter-${w.id}">
-                                <button onclick="showCalWorkoutFeedbackForm('${w.id}')" class="w-full font-label-sm text-[10px] bg-[var(--accent-color)] text-black hover:bg-white font-bold py-2 uppercase border border-black transition-all text-center rounded-sm">
-                                    ${t("btn_complete_workout")}
-                                </button>
-                            </div>
-                            <div class="mt-3 pt-2.5 border-t border-white/10 hidden flex flex-col gap-2" id="calWorkoutFeedbackForm-${w.id}">
-                                <label class="font-label-sm text-[9px] text-tertiary uppercase block">${t("workout_feedback_placeholder")}</label>
-                                <div class="flex gap-2">
-                                    <input class="flex-1 bg-[#121212] border border-white/10 rounded-sm text-white px-2 py-1.5 text-[11px] focus:outline-none" id="calWorkoutFeedbackInput-${w.id}" placeholder="e.g. Felt great!"/>
-                                    <button onclick="submitCalWorkoutCompletion('${w.id}')" class="bg-white text-black font-bold px-3 py-1.5 text-[10px] uppercase transition-all hover:bg-neutral-200 rounded-sm">
-                                        ${t("btn_confirm_completion")}
-                                    </button>
-                                </div>
-                            </div>
-                        `;
-                    }
-
-                    workoutsHtml += `
-                        <div class="bg-[#121212] border border-white/5 rounded-sm p-4 flex flex-col gap-2 relative mt-2">
-                            <div class="flex justify-between items-center mb-1">
-                                <h6 class="font-headline-md text-sm text-white uppercase italic tracking-wider">${w.workout.title}</h6>
-                                <span class="px-2 py-0.5 bg-yellow-500/10 text-yellow-400 font-bold border border-yellow-500/20 text-[9px] uppercase ${w.workout.completed ? 'hidden' : ''}">${t("chat_status_pending")}</span>
-                            </div>
-                            ${w.workout.notes ? `<p class="text-tertiary mb-2 text-[11px] leading-relaxed whitespace-pre-wrap">${w.workout.notes}</p>` : ''}
-                            
-                            <div class="border border-white/10 rounded-sm overflow-hidden text-[10px] mt-1">
-                                <table class="w-full text-left border-collapse">
-                                    <thead>
-                                        <tr class="bg-white/10 border-b border-white/10 text-[9px] font-label-sm uppercase tracking-wider text-tertiary">
-                                            <th class="py-1 px-2 border-r border-white/10">${t("workout_card_exercises")}</th>
-                                            <th class="py-1 px-2 border-r border-white/10 text-center">${t("workout_card_sets")}</th>
-                                            <th class="py-1 px-2 border-r border-white/10 text-center">${t("workout_card_reps")}</th>
-                                            <th class="py-1 px-2 text-center">${t("workout_card_intensity")}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-white/5">
-                                        ${exRows}
-                                    </tbody>
-                                </table>
-                            </div>
-                            ${footerArea}
-                        </div>
-                    `;
-                });
-            }
-
-            dayCard.innerHTML = `
-                <div class="flex justify-between items-center border-b border-white/10 pb-1.5">
-                    <div class="flex items-center gap-2">
-                        <span class="font-bold text-white uppercase italic tracking-wider text-sm">${day.label}</span>
-                        ${isToday ? `<span class="px-1.5 py-0.5 bg-[var(--accent-color)]/20 text-[var(--accent-color)] font-bold border border-[var(--accent-color)]/30 rounded-sm text-[8px] uppercase tracking-wider font-label-sm">HOY</span>` : ''}
-                    </div>
-                </div>
-                <div class="flex flex-col gap-2.5">
-                    ${workoutsHtml}
-                </div>
-            `;
-            
-            container.appendChild(dayCard);
-        });
+        renderCalendar(client, "athleteCalendarDays", true);
     }
 
     function showCalWorkoutFeedbackForm(workoutId) {
