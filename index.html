@@ -1378,9 +1378,17 @@
                 
             if (error) {
                 console.error(`Error saving config ${key} to Supabase:`, error);
+                showNotificationToast(
+                    "Error",
+                    currentLang === "en" ? `Error saving config ${key}` : `Error al guardar configuración ${key}`
+                );
             }
         } catch (e) {
             console.error(`Failed to save config ${key}:`, e);
+            showNotificationToast(
+                "Error",
+                currentLang === "en" ? `Failed to save config ${key}` : `Fallo al guardar configuración ${key}`
+            );
         }
     }
 
