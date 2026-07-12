@@ -1616,9 +1616,13 @@
         
         let hasChanges = false;
         
+        // Build map for O(1) lookups
+        const oldClientsMap = new Map();
+        oldClientsList.forEach(c => oldClientsMap.set(c.email, c));
+
         // Let's check for new messages
         newClientsList.forEach(newClient => {
-            const oldClient = oldClientsList.find(c => c.email === newClient.email);
+            const oldClient = oldClientsMap.get(newClient.email);
             
             // Check if there are new messages
             const newMsgs = newClient.chatMessages || [];
