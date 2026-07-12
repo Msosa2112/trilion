@@ -3322,6 +3322,104 @@
         }
     }
 
+    async function saveCoachSettings() {
+        // Save Coach Name
+        const coachNameInput = document.getElementById("adminCoachName");
+        if (coachNameInput) {
+            coachData.name = coachNameInput.value.trim();
+        }
+        const adminCoachHeader = document.getElementById("adminCoachDataHeader");
+        if (adminCoachHeader) {
+            adminCoachHeader.innerText = `[ DATOS DE ${(coachData.name || "LUIS PLASENCIA").toUpperCase()} ]`;
+        }
+
+        // Upload Coach Photo if changed
+        if (uploadedImages.coachPhoto) {
+            const url = await uploadBase64OrFileToSupabase(uploadedImages.coachPhoto, "coachPhoto");
+            coachData.photo = url;
+        }
+        if (uploadedImages.coachPhoto_mobile) {
+            const urlMobile = await uploadBase64OrFileToSupabase(uploadedImages.coachPhoto_mobile, "coachPhoto_mobile");
+            coachData.photoMobile = urlMobile;
+        }
+    }
+
+    async function savePhaseSettings() {
+        // Upload Phase Backgrounds if changed
+        const phases = ['tri', 'swim', 'bike', 'run', 'strength'];
+        for (const p of phases) {
+            const pbVal = document.getElementById(`adminCoachPB_${p}`).value;
+            const descVal = document.getElementById(`adminCoachDesc_${p}`).value;
+
+            if (!coachData.sports[p].pb || typeof coachData.sports[p].pb !== 'object') {
+                coachData.sports[p].pb = { en: coachData.sports[p].pb, es: coachData.sports[p].pb };
+            }
+            coachData.sports[p].pb[currentLang] = pbVal;
+
+            if (!coachData.sports[p].desc || typeof coachData.sports[p].desc !== 'object') {
+                coachData.sports[p].desc = { en: coachData.sports[p].desc, es: coachData.sports[p].desc };
+            }
+            coachData.sports[p].desc[currentLang] = descVal;
+
+            if (uploadedImages[`phaseBg_${p}`]) {
+                const url = await uploadBase64OrFileToSupabase(uploadedImages[`phaseBg_${p}`], `phaseBg_${p}`);
+                phaseData[p].bg = url;
+            }
+            if (uploadedImages[`phaseBg_${p}_mobile`]) {
+                const urlMobile = await uploadBase64OrFileToSupabase(uploadedImages[`phaseBg_${p}_mobile`], `phaseBg_${p}_mobile`);
+                phaseData[p].bgMobile = urlMobile;
+            }
+        }
+    }
+
+    async function saveCtaSettings() {
+        // Upload CTA Background if changed
+        if (uploadedImages.ctaBg) {
+            const url = await uploadBase64OrFileToSupabase(uploadedImages.ctaBg, "ctaBg");
+            localStorage.setItem("ctaBg", url);
+        }
+        if (uploadedImages.ctaBg_mobile) {
+            const urlMobile = await uploadBase64OrFileToSupabase(uploadedImages.ctaBg_mobile, "ctaBg_mobile");
+            localStorage.setItem("ctaBgMobile", urlMobile);
+        }
+    }
+
+    function saveStripeSettings() {
+        const stripePubVal = document.getElementById("adminStripePublicKey") ? document.getElementById("adminStripePublicKey").value.trim() : stripeConfig.publishableKey;
+        stripeConfig.publishableKey = stripePubVal;
+    }
+
+    async function syncDataToStorageAndSupabase() {
+        // Save everything to localStorage safely
+        localStorage.setItem("stripeConfig", JSON.stringify(stripeConfig));
+        localStorage.setItem("phaseData", JSON.stringify(phaseData));
+        localStorage.setItem("scheduleData", JSON.stringify(scheduleData));
+        localStorage.setItem("coachData", JSON.stringify(coachData));
+
+        // Sync to Supabase Database in background
+        await saveConfigToSupabase("stripeConfig", stripeConfig);
+        await saveConfigToSupabase("phaseData", phaseData);
+        await saveConfigToSupabase("scheduleData", scheduleData);
+        await saveConfigToSupabase("coachData", coachData);
+        await saveConfigToSupabase("ctaBg", localStorage.getItem("ctaBg"));
+        await saveConfigToSupabase("ctaBgMobile", localStorage.getItem("ctaBgMobile"));
+    }
+
+    function updateUIPostSave() {
+        // Update active page renderers
+        renderPlans();
+        renderCoach();
+        filterSchedule(activeScheduleFilter);
+
+        // Translate page to dynamic content
+        translatePage();
+
+        // Update Hero, Coach and CTA backgrounds responsively
+        updateResponsiveBackgrounds();
+
+        closeAdminPanel();
+    }
+
     async function saveAdminChanges() {
         const saveBtn = document.querySelector("button[onclick='saveAdminChanges()']");
         if (saveBtn) {
@@ -3330,93 +3428,17 @@
         }
 
         try {
-            // Save Coach Name
-            const coachNameInput = document.getElementById("adminCoachName");
-            if (coachNameInput) {
-                coachData.name = coachNameInput.value.trim();
-            }
-            const adminCoachHeader = document.getElementById("adminCoachDataHeader");
-            if (adminCoachHeader) {
-                adminCoachHeader.innerText = `[ DATOS DE ${(coachData.name || "LUIS PLASENCIA").toUpperCase()} ]`;
-            }
-
-            // Upload Coach Photo if changed
-            if (uploadedImages.coachPhoto) {
-                const url = await uploadBase64OrFileToSupabase(uploadedImages.coachPhoto, "coachPhoto");
-                coachData.photo = url;
-            }
-            if (uploadedImages.coachPhoto_mobile) {
-                const urlMobile = await uploadBase64OrFileToSupabase(uploadedImages.coachPhoto_mobile, "coachPhoto_mobile");
-                coachData.photoMobile = urlMobile;
-            }
-
-            // Upload Phase Backgrounds if changed
-            const phases = ['tri', 'swim', 'bike', 'run', 'strength'];
-            for (const p of phases) {
-                const pbVal = document.getElementById(`adminCoachPB_${p}`).value;
-                const descVal = document.getElementById(`adminCoachDesc_${p}`).value;
-                
-                if (!coachData.sports[p].pb || typeof coachData.sports[p].pb !== 'object') {
-                    coachData.sports[p].pb = { en: coachData.sports[p].pb, es: coachData.sports[p].pb };
-                }
-                coachData.sports[p].pb[currentLang] = pbVal;
-
-                if (!coachData.sports[p].desc || typeof coachData.sports[p].desc !== 'object') {
-                    coachData.sports[p].desc = { en: coachData.sports[p].desc, es: coachData.sports[p].desc };
-                }
-                coachData.sports[p].desc[currentLang] = descVal;
-
-                if (uploadedImages[`phaseBg_${p}`]) {
-                    const url = await uploadBase64OrFileToSupabase(uploadedImages[`phaseBg_${p}`], `phaseBg_${p}`);
-                    phaseData[p].bg = url;
-                }
-                if (uploadedImages[`phaseBg_${p}_mobile`]) {
-                    const urlMobile = await uploadBase64OrFileToSupabase(uploadedImages[`phaseBg_${p}_mobile`], `phaseBg_${p}_mobile`);
-                    phaseData[p].bgMobile = urlMobile;
-                }
-            }
-
-            // Upload CTA Background if changed
-            if (uploadedImages.ctaBg) {
-                const url = await uploadBase64OrFileToSupabase(uploadedImages.ctaBg, "ctaBg");
-                localStorage.setItem("ctaBg", url);
-            }
-            if (uploadedImages.ctaBg_mobile) {
-                const urlMobile = await uploadBase64OrFileToSupabase(uploadedImages.ctaBg_mobile, "ctaBg_mobile");
-                localStorage.setItem("ctaBgMobile", urlMobile);
-            }
+            await saveCoachSettings();
+            await savePhaseSettings();
+            await saveCtaSettings();
 
             // Save the currently rendered plans to state (handles currently active tab/phase)
             saveCurrentPlansToState();
 
-            // Save everything to localStorage safely
-            const stripePubVal = document.getElementById("adminStripePublicKey") ? document.getElementById("adminStripePublicKey").value.trim() : stripeConfig.publishableKey;
-            stripeConfig.publishableKey = stripePubVal;
-            localStorage.setItem("stripeConfig", JSON.stringify(stripeConfig));
-            localStorage.setItem("phaseData", JSON.stringify(phaseData));
-            localStorage.setItem("scheduleData", JSON.stringify(scheduleData));
-            localStorage.setItem("coachData", JSON.stringify(coachData));
+            saveStripeSettings();
+            await syncDataToStorageAndSupabase();
+            updateUIPostSave();
 
-            // Sync to Supabase Database in background
-            await saveConfigToSupabase("stripeConfig", stripeConfig);
-            await saveConfigToSupabase("phaseData", phaseData);
-            await saveConfigToSupabase("scheduleData", scheduleData);
-            await saveConfigToSupabase("coachData", coachData);
-            await saveConfigToSupabase("ctaBg", localStorage.getItem("ctaBg"));
-            await saveConfigToSupabase("ctaBgMobile", localStorage.getItem("ctaBgMobile"));
-
-            // Update active page renderers
-            renderPlans();
-            renderCoach();
-            filterSchedule(activeScheduleFilter);
-
-            // Translate page to dynamic content
-            translatePage();
-
-            // Update Hero, Coach and CTA backgrounds responsively
-            updateResponsiveBackgrounds();
-
-            closeAdminPanel();
             alert("¡Todos los cambios se han guardado con éxito en la nube!");
         } catch (error) {
             console.error("Storage error:", error);
