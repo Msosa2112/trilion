@@ -4531,8 +4531,17 @@
 
         const workouts = (client.chatMessages || []).filter(m => m.type === 'workout');
 
+        const workoutsByDay = {};
+        workouts.forEach(w => {
+            const dayKey = w.workout.day || "";
+            if (!workoutsByDay[dayKey]) {
+                workoutsByDay[dayKey] = [];
+            }
+            workoutsByDay[dayKey].push(w);
+        });
+
         days.forEach(day => {
-            const dayWorkouts = workouts.filter(w => (w.workout.day || "") === day.key);
+            const dayWorkouts = workoutsByDay[day.key] || [];
             
             const dayCard = document.createElement("div");
             dayCard.className = "bg-[#121212] border border-white/5 p-3.5 rounded-sm flex flex-col gap-2.5 text-xs";
@@ -4664,13 +4673,23 @@
         ];
         
         const workouts = (client.chatMessages || []).filter(m => m.type === 'workout');
-        const hasGeneralWorkouts = workouts.some(w => !w.workout.day);
+
+        const workoutsByDay = {};
+        workouts.forEach(w => {
+            const dayKey = w.workout.day || "";
+            if (!workoutsByDay[dayKey]) {
+                workoutsByDay[dayKey] = [];
+            }
+            workoutsByDay[dayKey].push(w);
+        });
+
+        const hasGeneralWorkouts = workoutsByDay[""] && workoutsByDay[""].length > 0;
         if (hasGeneralWorkouts) {
             days.push({ key: "", label: t("day_general") });
         }
 
         days.forEach(day => {
-            const dayWorkouts = workouts.filter(w => (w.workout.day || "") === day.key);
+            const dayWorkouts = workoutsByDay[day.key] || [];
             
             const dayCard = document.createElement("div");
             const todayIndex = new Date().getDay(); 
