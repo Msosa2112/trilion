@@ -1475,9 +1475,11 @@
                     <span class="material-symbols-outlined text-sm">close</span>
                 </button>
             </div>
-            <strong class="font-headline-md text-sm uppercase italic tracking-tight">${title}</strong>
-            <p class="font-body-md text-xs text-tertiary leading-relaxed">${message}</p>
+            <strong class="font-headline-md text-sm uppercase italic tracking-tight"></strong>
+            <p class="font-body-md text-xs text-tertiary leading-relaxed"></p>
         `;
+        toast.querySelector('strong').textContent = title;
+        toast.querySelector('p').textContent = message;
         container.appendChild(toast);
         
         // Trigger animation
