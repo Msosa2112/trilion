@@ -1232,6 +1232,22 @@
         return val || '';
     }
 
+    function escapeHTML(str) {
+        if (typeof str !== 'string') {
+            if (str === null || str === undefined) return '';
+            str = String(str);
+        }
+        return str.replace(/[&<>'"]/g,
+            tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag])
+        );
+    }
+
     function toggleLanguage(lang) {
         currentLang = lang;
         localStorage.setItem("preferredLang", currentLang);
@@ -2429,18 +2445,18 @@
             card.innerHTML = `
                 <div>
                     <div class="flex justify-between items-start mb-6">
-                        <span class="font-label-sm text-xs text-[var(--accent-color)] tracking-widest uppercase border border-[var(--accent-color)]/30 px-2.5 py-1 bg-white/5 transition-colors duration-300">${getLocalizedValue(plan.badge)}</span>
-                        <span class="font-label-sm text-xs text-tertiary uppercase">${getLocalizedValue(plan.duration)}</span>
+                        <span class="font-label-sm text-xs text-[var(--accent-color)] tracking-widest uppercase border border-[var(--accent-color)]/30 px-2.5 py-1 bg-white/5 transition-colors duration-300">${escapeHTML(getLocalizedValue(plan.badge))}</span>
+                        <span class="font-label-sm text-xs text-tertiary uppercase">${escapeHTML(getLocalizedValue(plan.duration))}</span>
                     </div>
-                    <h3 class="font-headline-md text-2xl text-white uppercase italic tracking-tighter mb-4">${getLocalizedValue(plan.level)}</h3>
-                    <p class="font-body-md text-sm text-tertiary leading-relaxed mb-6">${getLocalizedValue(plan.focus)}</p>
+                    <h3 class="font-headline-md text-2xl text-white uppercase italic tracking-tighter mb-4">${escapeHTML(getLocalizedValue(plan.level))}</h3>
+                    <p class="font-body-md text-sm text-tertiary leading-relaxed mb-6">${escapeHTML(getLocalizedValue(plan.focus))}</p>
                     <span class="font-label-sm text-xs text-tertiary-fixed-dim block mb-1">${t("plan_integrated_volume")}</span>
-                    <span class="font-label-sm text-sm text-white font-bold block mb-8">${getLocalizedValue(plan.volume)}</span>
+                    <span class="font-label-sm text-sm text-white font-bold block mb-8">${escapeHTML(getLocalizedValue(plan.volume))}</span>
                 </div>
                 <div class="border-t border-white/10 pt-6 flex justify-between items-end">
                     <div>
                         <span class="font-label-sm text-xs text-tertiary-fixed-dim block">${t("plan_flat_rate")}</span>
-                        <span class="font-display-lg text-4xl text-white italic">${plan.price}<span class="text-sm font-label-sm text-tertiary not-italic">${t("plan_month_suffix")}</span></span>
+                        <span class="font-display-lg text-4xl text-white italic">${escapeHTML(plan.price)}<span class="text-sm font-label-sm text-tertiary not-italic">${t("plan_month_suffix")}</span></span>
                     </div>
                     <button onclick="openJoinModal('${activePhase}', ${index})" class="font-label-sm text-xs bg-[var(--accent-color)] text-black font-extrabold px-5 py-3 uppercase border border-black hover:-translate-y-0.5 active:translate-y-0.5 transition-all">
                         ${t("plan_select_btn")}
